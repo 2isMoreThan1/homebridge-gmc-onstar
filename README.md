@@ -1,42 +1,34 @@
 # GMC OnStar for Homebridge
 
-Use Apple Home to remotely start, stop, lock, and unlock an OnStar-equipped GMC Sierra.
+[![Stable npm release](https://img.shields.io/npm/v/homebridge-gmc-onstar/latest?label=npm%20stable&logo=npm&color=cb3837)](https://www.npmjs.com/package/homebridge-gmc-onstar)
+[![Homebridge 2 compatible](https://img.shields.io/badge/Homebridge-2.x-491f59?logo=homebridge&logoColor=white)](#what-you-need)
+[![Node.js 22, 24, and 26](https://img.shields.io/badge/Node.js-22%20%7C%2024%20%7C%2026-339933?logo=nodedotjs&logoColor=white)](#what-you-need)
+[![CI](https://github.com/2isMoreThan1/homebridge-gmc-onstar/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/2isMoreThan1/homebridge-gmc-onstar/actions/workflows/ci.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-This is an independent, unofficial integration using [OnStarJS2](https://github.com/BigThunderSR/OnStarJS). It is not affiliated with or endorsed by GMC, General Motors, OnStar, Apple, or Homebridge.
+Start, stop, lock, and unlock your OnStar-equipped GMC Sierra from Apple Home. Tested with a **2025 Sierra** on **Homebridge 2.6.0** using GM's SMS sign-in.
 
-| Switch | Turning it on requests |
-| --- | --- |
-| Sierra Start | Remote start |
-| Sierra Stop | Cancellation of a remote-start session |
-| Sierra Lock | Lock all doors |
-| Sierra Unlock | Unlock all doors |
+[Set up on Docker](#install-and-connect-on-docker) · [Sign-in guide](docs/authentication.md) · [Switch from the old plugin](#switching-from-homebridge-onstar-dev)
 
-Apple Home gets an immediate acknowledgement. The switch stays **On** while OnStar processes the command and resets to **Off** after confirmation. If a command fails or its result cannot be confirmed, the switch also resets and Homebridge logs a warning. Turning a switch off sends no command.
+![The Sierra Start, Stop, Lock, and Unlock switches in Homebridge Accessories](assets/sierra-controls.png)
 
-Stop cancels remote start; it is not a general-purpose engine kill switch after a driver takes over. Use remote start only outdoors, never in an enclosed garage.
+*The four Sierra controls in Homebridge's Accessories tab.*
 
-## Compatibility and limits
+## What you need
 
-- An active GM/OnStar account and a connected-service plan that allows remote commands. Confirm the desired commands work in myGMC first.
-- One vehicle per Homebridge instance of this singular platform.
-- Linux or macOS, including Linux Homebridge containers. The private-file tools use POSIX permissions; Windows users should use a Linux Homebridge environment.
-- Homebridge 1.8+ or 2.x on Node.js 22.12+, 24, or 26. Homebridge 2.6 requires Node.js 22.20+ on the 22.x line. [Homebridge Node.js requirements](https://github.com/homebridge/homebridge/wiki/How-To-Update-Node.js)
-- A saved GM session established through the included manual email/SMS sign-in tool. No OnStar PIN or authenticator setup key is required.
-- Chromium is needed for manual sign-in only. Runtime vehicle commands use the saved session.
-
-The setup below uses a 2025 GMC Sierra. Use the read-only connection check to verify your VIN and GM session before testing the switches in Apple Home.
-
-Remote-start duration is controlled by the vehicle. The plugin keeps a 15-minute local duplicate-start guard after a confirmed request; it does not impose a universal 15-minute runtime on all GMC models. Consult your vehicle's manual for its limits. The guard clears when Homebridge restarts.
+- A GM account, your Sierra's 17-character VIN, and an OnStar plan with remote commands. Confirm that the commands you want work in myGMC first.
+- Homebridge 1.8+ or 2.x on Linux or macOS, including the official Linux Docker image. The platform supports one vehicle per Homebridge instance.
+- Node.js 22.12+, 24, or 26. Homebridge 2.6 requires Node.js 22.20+ when using the 22.x line. [Homebridge Node.js requirements](https://github.com/homebridge/homebridge/wiki/How-To-Update-Node.js)
 
 ## Install and connect on Docker
 
-This setup was tested with a 2025 GMC Sierra on Homebridge 2.6.0 using SMS verification. You can finish setup from a single Homebridge Terminal session inside the container.
+You can complete setup from a single Homebridge Terminal session inside the container. Complete GM’s email or text verification to save a session for Homebridge. Chromium is used for sign-in.
 
-1. In Homebridge, open **Plugins**, search for `homebridge-gmc-onstar`, and select **Install**. Open **Terminal** (`>_`) in the left sidebar.
-2. [Create and edit `/homebridge/gmc-onstar/credentials.json`](docs/authentication.md#create-the-private-credentials-file). Put your myGMC username, password, and 17-character VIN in that file. Keep the device ID and token directory that setup generates.
-3. [Install Chromium and Xvfb](docs/authentication.md#install-chromium-and-xvfb), then [start GM sign-in in the background](docs/authentication.md#start-sign-in-in-the-background). This keeps the same terminal available while the browser runs inside the container.
-4. [Enter and submit the email or text code](docs/authentication.md#enter-and-submit-the-verification-code). The guide has copy-and-paste commands for the SMS screen. Wait for **GM sign-in completed**.
-5. Run the read-only connection check below. After it prints **OnStar vehicle connection verified**, set **Private credentials file** in the plugin settings to `/homebridge/gmc-onstar/credentials.json`. Save and restart Homebridge.
+1. **Install the plugin.** Open **Plugins** in Homebridge, search for `homebridge-gmc-onstar`, and select **Install**. Open **Terminal** (`>_`) in the left sidebar.
+2. **Set up your private credentials.** Create `/homebridge/gmc-onstar/credentials.json` and enter your myGMC username, password, and VIN. [Create and edit the credentials file](docs/authentication.md#create-the-private-credentials-file)
+3. **Sign in to GM.** Set up the browser, then run sign-in in the background so you can stay in the same Terminal. [Install Chromium and Xvfb](docs/authentication.md#install-chromium-and-xvfb) · [Start GM sign-in](docs/authentication.md#start-sign-in-in-the-background)
+4. **Enter the code GM sends.** The sign-in guide includes copy-and-paste commands for the SMS screen. Wait for **GM sign-in completed**. [Enter and submit the code](docs/authentication.md#enter-and-submit-the-verification-code)
+5. **Check the connection.** Run the command below. After it prints **OnStar vehicle connection verified**, set **Private credentials file** in the plugin settings to `/homebridge/gmc-onstar/credentials.json`. Save and restart Homebridge.
 
 ```bash
 /homebridge/node_modules/.bin/gmc-onstar-check inspect --state-dir /homebridge/gmc-onstar
@@ -99,13 +91,18 @@ Keep credential and token files mode `0600` and their private directories mode `
 
 ## Command behavior
 
-Only an explicit on-write sends a command. Startup, reconnection, reads, off-writes, switch resets, timers, and shutdown send no vehicle commands.
+| Switch | What happens when you turn it on |
+| --- | --- |
+| Sierra Start | Requests remote start |
+| Sierra Stop | Cancels a remote-start session |
+| Sierra Lock | Locks the doors |
+| Sierra Unlock | Unlocks the doors |
 
-Only one command may run at a time. The plugin ignores and logs overlapping taps. Send the next command as soon as the active switch turns off. Failed requests are not retried by the plugin. OnStarJS2 retains its upstream API-version fallback behavior.
+The switch stays **On** while OnStar processes the command. It returns to **Off** after confirmation or failure. Homebridge logs unconfirmed commands. Check myGMC to confirm the truck's state.
 
-A repeated Start request during a locally tracked session is ignored rather than extending the session. Stop is sent when explicitly requested even if the plugin did not start the session, including after a Homebridge restart.
+You can send the next command as soon as the active switch turns off. The plugin ignores overlapping taps. Turning a switch off sends no command.
 
-If OnStar fails or its response cannot be confirmed, the switch turns off and Homebridge logs a warning. Check myGMC to confirm the current state of the vehicle.
+Stop works on remote-start sessions started from myGMC or another controller, including after a Homebridge restart. The vehicle controls how long it runs. The plugin ignores repeated Start requests for 15 minutes after a confirmed start, and that guard clears on restart. Use remote start only outdoors.
 
 All four accessories use HomeKit's Switch service, including Unlock. They do not have the secure-accessory behavior of a HomeKit LockMechanism.
 
@@ -141,4 +138,4 @@ CI runs the same checks on Node.js 22, 24, and 26. See [CONTRIBUTING.md](CONTRIB
 
 ## License
 
-[MIT](LICENSE). OnStarJS2 and its dependencies retain their own licenses. GMC and OnStar names identify compatibility and are trademarks of their respective owners.
+[MIT](LICENSE). This is an unofficial integration built with [OnStarJS2](https://github.com/BigThunderSR/OnStarJS). OnStarJS2 and its dependencies retain their own licenses. GMC and OnStar names identify compatibility and are trademarks of their respective owners.
