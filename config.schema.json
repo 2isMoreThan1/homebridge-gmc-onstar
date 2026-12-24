@@ -2,7 +2,7 @@
   "pluginAlias": "GMCOnStar",
   "pluginType": "platform",
   "singular": true,
-  "headerDisplay": "Four momentary command switches: Start, Stop, Lock and Unlock. Turn a switch on to send its command; it resets off after completion or failure. Off does not send a command or indicate vehicle state. Stop cancels remote start. Credentials stay in a private JSON file. Without a credentials file path, this platform remains inactive.",
+  "headerDisplay": "Turn on Start, Stop, Lock or Unlock to send a command. The switch stays on while the request is pending and resets when it finishes. Wait for it to reset before sending the next command. Stop cancels remote start. To enable the platform, set the path to your private credentials JSON file.",
   "schema": {
     "type": "object",
     "required": ["name"],

@@ -13,7 +13,6 @@ class GMCPlatform {
     this.config = config || {};
     this.api = api;
     this.cached = new Map();
-    this.resetHandles = new Set();
     this.closed = false;
     this.vehicleName = typeof this.config.vehicleName === 'string' && this.config.vehicleName.trim()
       ? this.config.vehicleName.trim() : 'Sierra';
@@ -42,36 +41,49 @@ class GMCPlatform {
     api.on('didFinishLaunching', () => this.register());
     api.on('shutdown', () => {
       this.closed = true;
-      for (const handle of this.resetHandles) clearImmediate(handle);
-      this.resetHandles.clear();
+      this.activeService = undefined;
       this.controller.shutdown();
     });
   }
 
   configureAccessory(accessory) { this.cached.set(accessory.UUID, accessory); }
 
-  async set(service, action) {
+  set(service, value, action) {
+    if (this.closed) return;
+    if (value !== true) {
+      if (this.activeService === service) this.updateSwitch(service);
+      return;
+    }
+    if (this.activeService) {
+      this.log.warn('Ignored a tap while another vehicle command is still running.');
+      if (this.activeService !== service) this.updateSwitch(service);
+      return;
+    }
+    // Claim the command before acknowledging the write. OnStar polling can
+    // take much longer than HomeKit allows a write handler to run.
+    this.activeService = service;
+    setImmediate(() => {
+      if (!this.closed) void this.runCommand(service, action);
+    });
+  }
+
+  async runCommand(service, action) {
     try { await action(); }
-    catch (error) {
-      this.log.warn(error?.code === 'BUSY'
-        ? 'Another vehicle command is still running.'
-        : 'OnStar command could not be confirmed. Check private credentials and the myGMC app.');
-      throw new this.api.hap.HapStatusError(error?.code === 'BUSY'
-        ? this.api.hap.HAPStatus.RESOURCE_BUSY : this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+    catch {
+      if (!this.closed) this.log.warn('OnStar command could not be confirmed. Check private credentials and the myGMC app.');
     } finally {
-      this.resetSwitch(service);
+      this.activeService = undefined;
+      this.updateSwitch(service);
     }
   }
 
-  resetSwitch(service) {
+  updateSwitch(service) {
     if (this.closed) return;
-    // HAP applies the requested value after onSet resolves. Reset afterwards,
-    // without calling the setter or claiming any current vehicle state.
+    // HAP applies the requested value after onSet returns. Publish the current
+    // pending state afterwards, including if a newer command was accepted.
     const handle = setImmediate(() => {
-      this.resetHandles.delete(handle);
-      if (!this.closed) service.updateCharacteristic(this.api.hap.Characteristic.On, false);
+      if (!this.closed) service.updateCharacteristic(this.api.hap.Characteristic.On, this.activeService === service);
     });
-    this.resetHandles.add(handle);
     handle.unref?.();
   }
 
@@ -104,8 +116,8 @@ class GMCPlatform {
       service.setCharacteristic(C.Name, name);
       this[`${key}Service`] = service;
       service.getCharacteristic(C.On)
-        .onGet(() => false)
-        .onSet((value) => value === true ? this.set(service, action) : undefined);
+        .onGet(() => this.activeService === service)
+        .onSet((value) => this.set(service, value, action));
       service.updateCharacteristic(C.On, false); // Clear cached values before publishing.
       if (this.cached.has(id)) this.api.updatePlatformAccessories([accessory]);
       else this.api.registerPlatformAccessories(PLUGIN, PLATFORM, [accessory]);

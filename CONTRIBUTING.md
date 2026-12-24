@@ -14,8 +14,8 @@ These checks use synthetic data. The SDK smoke check blocks network and process-
 Keep changes focused and explain their behavior and validation in the pull request. Preserve the following properties:
 
 - Only explicit On writes issue vehicle commands. False writes, reads, startup, reconnects, and shutdown do not.
-- A switch reset updates its display after HomeKit acknowledges the write; it does not invoke another command.
-- Concurrent commands are rejected without queuing, replay, or automatic retry.
+- HomeKit gets an acknowledgement before the OnStar request runs. A switch reset updates its display without invoking another command.
+- The plugin ignores overlapping taps and sends a command only on an explicit on-write received while idle.
 - Background authentication uses saved sessions and cannot fall back to browser login.
 - Credentials, session tokens, browser profiles, and raw upstream responses stay out of logs, tests, issues, and commits.
 

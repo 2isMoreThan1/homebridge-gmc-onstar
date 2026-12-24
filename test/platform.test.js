@@ -25,7 +25,7 @@ class FakeCharacteristic {
   onSet(callback) { this.set = callback; return this; }
   async write(value) {
     await this.set(value);
-    // HAP acknowledges the requested value after the asynchronous handler.
+    // HAP acknowledges the requested value after the handler returns.
     // An earlier updateCharacteristic(false) would be overwritten here.
     this.value = value;
   }
@@ -60,17 +60,12 @@ class FakeAccessory {
   }
 }
 
-class HapStatusError extends Error {
-  constructor(status) { super(`HAP status ${status}`); this.hapStatus = status; }
-}
-
 function fixture(config = {
   credentialsFile: '/synthetic/private/credentials.json', browserPath: '/synthetic/browsers',
 }, storagePath = '/synthetic/homebridge') {
   const api = new EventEmitter();
   api.hap = {
-    Characteristic: C, Service, HapStatusError,
-    HAPStatus: { SERVICE_COMMUNICATION_FAILURE: -70402, RESOURCE_BUSY: -70403 },
+    Characteristic: C, Service,
     uuid: { generate: (input) => `test-uuid:${input}` },
   };
   api.platformAccessory = FakeAccessory;
@@ -88,6 +83,11 @@ function fixture(config = {
 }
 
 const afterAcknowledgment = () => new Promise((resolve) => setImmediate(resolve));
+
+async function afterCommandUpdate() {
+  await afterAcknowledgment();
+  await afterAcknowledgment();
+}
 
 test('initializer registers the public package and platform names', () => {
   const registered = [];
@@ -177,7 +177,7 @@ test('startup, GETs, false writes, resets, and shutdown never create a vehicle c
     assert.equal(characteristic(key).get(), false);
     assert.equal(characteristic(key).value, false);
     await characteristic(key).write(false);
-    platform.resetSwitch(platform[`${key}Service`]);
+    platform.updateSwitch(platform[`${key}Service`]);
   }
   await afterAcknowledgment();
   for (const key of switchKeys) assert.equal(characteristic(key).get(), false);
@@ -195,7 +195,7 @@ test('each true write sends its one matching action and resets after HAP acknowl
   for (const key of switchKeys) {
     await characteristic(key).write(true);
     assert.equal(characteristic(key).value, true);
-    await afterAcknowledgment();
+    await afterCommandUpdate();
     assert.equal(characteristic(key).value, false);
     assert.equal(characteristic(key).get(), false);
     await characteristic(key).write(false);
@@ -204,24 +204,56 @@ test('each true write sends its one matching action and resets after HAP acknowl
   api.emit('shutdown');
 });
 
-test('failed and busy actions still reset and expose only sanitized HAP errors', async () => {
+test('a pending command acknowledges immediately and ignores overlapping writes without replay', async () => {
+  const { api, platform, warnings, characteristic } = fixture();
+  const calls = [];
+  const { promise, resolve } = Promise.withResolvers();
+  const complete = { status: 'success', response: { data: { status: 'SUCCESS' } } };
+  platform.controller.createClient = async () => ({
+    lockDoor: async () => { calls.push('lock'); return promise; },
+    unlockDoor: async () => { calls.push('unlock'); return complete; },
+  });
+  api.emit('didFinishLaunching');
+  const lock = characteristic('lock');
+  const unlock = characteristic('unlock');
+  await lock.write(true);
+  assert.equal(lock.value, true);
+  assert.equal(lock.get(), true);
+  assert.deepEqual(calls, []);
+  await afterAcknowledgment();
+  assert.deepEqual(calls, ['lock']);
+  await unlock.write(true);
+  await lock.write(true);
+  await lock.write(false);
+  await afterCommandUpdate();
+  assert.equal(lock.value, true);
+  assert.equal(unlock.value, false);
+  assert.equal(unlock.get(), false);
+  assert.deepEqual(calls, ['lock']);
+  assert.equal(warnings.length, 2);
+
+  resolve(complete);
+  await afterCommandUpdate();
+  assert.equal(lock.get(), false);
+  assert.equal(lock.value, false);
+  assert.deepEqual(calls, ['lock']);
+  await unlock.write(true);
+  await afterCommandUpdate();
+  assert.deepEqual(calls, ['lock', 'unlock']);
+  api.emit('shutdown');
+});
+
+test('failed commands reset the switch and log only a sanitized warning', async () => {
   const { api, platform, warnings, characteristic } = fixture();
   platform.controller.setStart = async () => { throw new Error('secret-upstream-password'); };
-  platform.controller.setLocked = async () => {
-    throw Object.assign(new Error('secret-upstream-token'), { code: 'BUSY' });
-  };
   api.emit('didFinishLaunching');
-  for (const key of switchKeys) {
-    const item = characteristic(key);
-    item.value = true;
-    const expected = ['start', 'stop'].includes(key)
-      ? api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE : api.hap.HAPStatus.RESOURCE_BUSY;
-    await assert.rejects(item.write(true), { hapStatus: expected });
-    await afterAcknowledgment();
-    assert.equal(item.value, false);
-    assert.equal(item.get(), false);
-  }
-  assert.equal(warnings.join(' ').includes('secret-'), false);
+  const start = characteristic('start');
+  await start.write(true);
+  assert.equal(start.value, true);
+  await afterCommandUpdate();
+  assert.equal(start.value, false);
+  assert.equal(start.get(), false);
+  assert.deepEqual(warnings, ['OnStar command could not be confirmed. Check private credentials and the myGMC app.']);
   api.emit('shutdown');
 });
 
@@ -305,7 +337,7 @@ test('the dedicated Stop switch cancels a remote start even after a fresh contro
   api.emit('didFinishLaunching');
   assert.equal(platform.controller.getStart(), null);
   await characteristic('stop').write(true);
-  await afterAcknowledgment();
+  await afterCommandUpdate();
   assert.equal(characteristic('stop').value, false);
   assert.deepEqual(calls, ['cancelStart']);
   await characteristic('stop').write(false);
@@ -325,13 +357,13 @@ test('resetting the Start switch does not stop the engine or bypass duplicate-st
   });
   api.emit('didFinishLaunching');
   await characteristic('start').write(true);
-  await afterAcknowledgment();
+  await afterCommandUpdate();
   assert.equal(characteristic('start').value, false);
   assert.equal(platform.controller.getStart(), true);
   const originalExpiry = platform.controller.startExpiresAt;
   await characteristic('start').write(false);
   await characteristic('start').write(true);
-  await afterAcknowledgment();
+  await afterCommandUpdate();
   assert.equal(platform.controller.startExpiresAt, originalExpiry);
   assert.deepEqual(calls, ['start']);
   api.emit('shutdown');
@@ -344,9 +376,21 @@ test('shutdown suppresses a pending display reset without sending another comman
   platform.controller.setLocked = async (value) => { actions.push(value); };
   api.emit('didFinishLaunching');
   await characteristic('lock').write(true);
+  await afterAcknowledgment();
   const updateCount = platform.lockService.updates.length;
   api.emit('shutdown');
   await afterAcknowledgment();
   assert.equal(platform.lockService.updates.length, updateCount);
   assert.deepEqual(actions, [true]);
+});
+
+test('shutdown before dispatch prevents a newly accepted tap from sending a command', async () => {
+  const { api, platform, characteristic } = fixture();
+  const actions = [];
+  platform.controller.setLocked = async (value) => { actions.push(value); };
+  api.emit('didFinishLaunching');
+  await characteristic('lock').write(true);
+  api.emit('shutdown');
+  await afterCommandUpdate();
+  assert.deepEqual(actions, []);
 });

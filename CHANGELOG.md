@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.2
+
+- Acknowledge Apple Home writes before waiting for OnStar so slow commands stay responsive.
+- Keep the active switch lit while a command is pending. Ignore overlapping taps and log unconfirmed commands.
+- Document how to complete GM verification from a single Homebridge Terminal in Docker.
+
 ## 0.0.1
 
 - Introduce `homebridge-gmc-onstar` and the `GMCOnStar` platform with a Sierra setup example.

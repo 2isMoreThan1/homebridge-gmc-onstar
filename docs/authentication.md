@@ -1,6 +1,6 @@
 # Email and SMS sign-in
 
-The plugin uses a saved GM session. The sign-in utility supports accounts that verify by email or SMS; it does not require an authenticator setup key or an OnStar PIN. It opens GM's sign-in page, submits the credentials once, and lets you complete verification. The utility does not import the vehicle API or send vehicle commands.
+The plugin uses a saved GM session. The sign-in utility opens GM's sign-in page, submits the credentials once, and lets you complete verification with a code sent by email or SMS.
 
 If you previously used an authenticator app with `homebridge-onstar-dev`, select email or text verification in your GM account settings. Enter the one-time code GM sends during `gmc-onstar-login`. Homebridge uses the session saved by that sign-in. [GM account verification settings](https://experience.gm.com/support/account/profile-account-security/multi-factor-authentication)
 
@@ -8,39 +8,103 @@ These utilities use POSIX file permissions and are intended for Linux and macOS,
 
 ## Install and sign in on Docker
 
-The official `homebridge/homebridge` image keeps its plugins and config in the persistent `/homebridge` volume. On the Docker host, copy the tarball there and open a shell. Replace `homebridge` with the container name if yours differs. If Homebridge runs as the `homebridge` user, open the shell with `docker exec -it --user homebridge homebridge bash`. [Homebridge Docker documentation](https://github.com/homebridge/docker-homebridge/blob/latest/README.md)
+### Install the plugin and open Terminal
 
-```sh
-docker cp homebridge-gmc-onstar-0.0.1.tgz homebridge:/homebridge/
-docker exec -it homebridge bash
+In Homebridge, open **Plugins**, search for `homebridge-gmc-onstar`, and install it. Select **Terminal** (`>_`) in Homebridge's sidebar. This gives you a shell inside the container. The official image keeps plugins and private state in the persistent `/homebridge` volume. All sign-in steps below can run in the same Homebridge Terminal. [Homebridge Docker documentation](https://github.com/homebridge/docker-homebridge/blob/latest/README.md)
+
+If you use a shell on the Docker host, enter the container with `docker exec -it homebridge bash`. Substitute your container name if it differs. If Homebridge runs as the `homebridge` user, add `--user homebridge` to `docker exec` for the credential and login commands.
+
+### Create the private credentials file
+
+```bash
+/homebridge/node_modules/.bin/gmc-onstar-setup --state-dir /homebridge/gmc-onstar
+nano /homebridge/gmc-onstar/credentials.json
 ```
 
-Inside the container, install the plugin and create its private state. Keep the tarball in the volume so npm can reinstall it when the container is recreated.
+If setup reports **Credentials already exist**, open the existing file in `nano`. Fill in `username` and `password` with your myGMC sign-in and `vin` with your vehicle's 17-character VIN. Keep the JSON quotes, the generated `deviceId`, and the absolute `tokenLocation`. Press **Ctrl+O**, **Enter**, then **Ctrl+X**. The plugin settings will use the path to this file.
 
-```sh
-cd /homebridge
-npm install --ignore-scripts --omit=dev ./homebridge-gmc-onstar-0.0.1.tgz
-export PATH="/homebridge/node_modules/.bin:$PATH"
-gmc-onstar-setup --state-dir /homebridge/gmc-onstar
-gmc-onstar-install-browser --state-dir /homebridge/gmc-onstar
+### Install Chromium and Xvfb
+
+Run the browser installer as the same user that runs Homebridge:
+
+```bash
+/homebridge/node_modules/.bin/gmc-onstar-install-browser --state-dir /homebridge/gmc-onstar
 ```
 
-Edit `/homebridge/gmc-onstar/credentials.json` privately with your GM username, password and Sierra VIN. For a headless container, install Chromium's OS dependencies and `xauth` from a root shell if they are missing. The matching Patchright CLI includes `install-deps`, and Xvfb supplies the virtual display. [Playwright browser dependencies](https://playwright.dev/docs/browsers#install-system-dependencies), [Playwright headed Linux setup](https://playwright.dev/docs/ci#running-headed)
+For a container that needs Chromium's Linux libraries or a virtual display, run these commands from a root shell inside the container. Xvfb provides the display for the GM sign-in browser. [Playwright browser dependencies](https://playwright.dev/docs/browsers#install-system-dependencies) · [Playwright headed Linux setup](https://playwright.dev/docs/ci#running-headed)
 
-```sh
-PATCHRIGHT_CLI=$(node -p "require('/homebridge/node_modules/homebridge-gmc-onstar/bin/install-browser').resolveBrowserCLI()")
-node "$PATCHRIGHT_CLI" install-deps chromium
+```bash
+GMC_PATCHRIGHT_CLI=$(node -p "require('/homebridge/node_modules/homebridge-gmc-onstar/bin/install-browser').resolveBrowserCLI()")
+node "$GMC_PATCHRIGHT_CLI" install-deps chromium
 apt-get install -y xvfb xauth
 ```
 
-Run the login helper as the Homebridge user. If Homebridge runs as root in your trusted container, add `--no-sandbox` to the login command. With Xvfb, use a second terminal to [complete verification through the private control file](#remote-hosts-without-an-accessible-browser-window).
+### Start sign-in in the background
 
-```sh
-xvfb-run -a gmc-onstar-login --state-dir /homebridge/gmc-onstar
-gmc-onstar-check inspect --state-dir /homebridge/gmc-onstar
+Run this as the Homebridge user. This example uses `--no-sandbox` for a trusted container running Homebridge as root. If your container runs Homebridge as a non-root user, start with the default sandbox by leaving that flag out.
+
+```bash
+cd /homebridge/gmc-onstar
+xvfb-run -a /homebridge/node_modules/.bin/gmc-onstar-login \
+  --state-dir /homebridge/gmc-onstar --no-sandbox </dev/null &
 ```
 
-After inspection passes, [add the `GMCOnStar` platform](../README.md#configure-homebridge) with `/homebridge/gmc-onstar/credentials.json` as `credentialsFile`, then restart Homebridge from its UI.
+The `&` keeps the shell prompt available. Leave this Terminal tab open while the helper runs. After **GM credentials submitted once**, wait for the text or email from GM. If the page asks you to select a verification method or click **Send Code**, use the current button ID from `login-state.json` with the [private click command](#remote-hosts-without-an-accessible-browser-window).
+
+### Enter and submit the verification code
+
+From the same terminal, run `cat login-state.json` to see the current page's `inputs` and `buttons`. Keep that file private. On the tested SMS page, the code input was `verificationCode` and the **Submit Code** button was `phoneVerificationControl-readOnly_but_verify_code`. Use the IDs from your page if they differ, including when GM shows an email verification page.
+
+Paste the following block. Enter the code at the prompt. The terminal hides what you type and the shell history only records the command.
+
+```bash
+(
+  umask 077
+  read -rsp 'GM verification code: ' gmc_code
+  printf '\n'
+  if [[ ! "$gmc_code" =~ ^[0-9]{4,8}$ ]]; then
+    printf 'Enter only the digits from the GM message.\n' >&2
+    exit 1
+  fi
+  printf '{"action":"code","code":"%s","inputId":"verificationCode"}\n' "$gmc_code" > login-control.next &&
+    mv login-control.next login-control.json
+)
+```
+
+Wait for a new **Verification page updated** message. Then send the **Submit Code** click as a separate command. Waiting gives the helper time to consume the first file before you write the second one.
+
+```bash
+umask 077
+printf '%s\n' '{"action":"click","buttonId":"phoneVerificationControl-readOnly_but_verify_code"}' > login-control.next &&
+  mv login-control.next login-control.json
+```
+
+When the helper prints **GM sign-in completed**, it has saved the session in the private token directory.
+
+### Verify the session and enable the switches
+
+```bash
+/homebridge/node_modules/.bin/gmc-onstar-check inspect --state-dir /homebridge/gmc-onstar
+```
+
+**OnStar vehicle connection verified** confirms the saved session can read vehicle details for the configured VIN. In **Plugins → GMC OnStar → Settings**, set **Private credentials file** to `/homebridge/gmc-onstar/credentials.json`. Use `Sierra` as the vehicle display name and keep the default accessory identifier namespace for a fresh install. Save the settings and restart Homebridge. The four switches appear under **Accessories** and in Apple Home once the bridge is paired.
+
+### Recover a stalled sign-in
+
+- **The helper still says `verification`.** Run `jobs -l` in the shell that started it. A **Running** job can read the control file. If you paused it with **Ctrl+Z** and it says **Stopped**, run `bg` to resume it.
+- **The helper exited with a rejected code or timed out.** Start a fresh login and use the new code GM sends. The helper allows up to 15 minutes to complete verification.
+- **A leftover `login-control.json` blocks a new login.** First confirm the previous helper has exited. Remove the stale `login-control.json` from `/homebridge/gmc-onstar`, then start a new sign-in.
+
+## Install a local tarball
+
+From the source checkout, run `npm pack --ignore-scripts` to build the tarball. For the official Docker image, copy it into the persistent volume from the Docker host. Keep the tarball there so npm can reinstall it after a container recreation. Replace the filename below with the one printed by `npm pack` and substitute your container name if it differs.
+
+```bash
+docker cp homebridge-gmc-onstar-0.0.2.tgz homebridge:/homebridge/
+docker exec -it -w /homebridge homebridge npm install --ignore-scripts --omit=dev ./homebridge-gmc-onstar-0.0.2.tgz
+```
+
+For a global Homebridge install, run `npm install -g --ignore-scripts /absolute/path/to/the-tarball.tgz` in the Homebridge environment. For a local install, run it in your existing npm prefix without `-g`. The `--ignore-scripts` flag skips the SDK's browser postinstall. Use the matching browser installer to select the private browser cache.
 
 ## Create private files
 
@@ -66,7 +130,7 @@ Set the plugin's `credentialsFile` option to the absolute path of that file. The
 gmc-onstar-install-browser --state-dir /absolute/path/to/private-gmc-state
 ```
 
-This explicitly downloads the Chromium revision used by the installed OnStarJS2 dependency. It does not read credentials or sign in. Linux hosts also need Chromium's operating-system libraries and a graphical display; install those through your operating system or container image. Browser installation is not an npm post-install step.
+This explicitly downloads the Chromium revision used by the installed OnStarJS2 dependency to the selected private cache. Linux hosts also need Chromium's operating-system libraries and a graphical or virtual display.
 
 ## Sign in
 
@@ -84,9 +148,9 @@ The helper makes one credential submission. It stops on a rejected code or after
 
 ## Remote hosts without an accessible browser window
 
-A visible browser can run on a virtual display while you complete the verification through private files in the state directory. The helper writes `login-state.json` containing the current phase and visible input/button IDs. It excludes input values and page body text; button labels may still contain masked account information, so keep this file private.
+A browser can run on a virtual display while you complete verification through private files in the state directory. The helper writes `login-state.json` containing the current phase and visible input and button IDs. Button labels may contain masked account information. Keep the file private.
 
-Use a local editor to create `login-control.json` with mode `0600`, containing one of the following commands. Replace the placeholders with IDs from the current state file. Enter the actual verification code only in this private file, never as a shell argument.
+In the state directory, run `umask 077` and use a local editor to create `login-control.next` with one of the JSON commands below. Replace the placeholders with IDs from the current state file. Use the private editor or the hidden terminal prompt above for the verification code.
 
 ```json
 {"action":"click","buttonId":"<current-send-or-verify-button-id>"}
@@ -100,7 +164,7 @@ Use a local editor to create `login-control.json` with mode `0600`, containing o
 {"action":"cancel"}
 ```
 
-The helper consumes and deletes each control file. Filling a code does not submit it: send a separate `click` command for the current verification button. Wait for the state file to update before issuing the next command. A control file left over before a new login is rejected; remove that stale file locally after checking its purpose. The helper never writes verification codes to its console output.
+After saving, run `mv login-control.next login-control.json`. The helper consumes and deletes the file. Wait for the status to update between commands. Send the `code` action to fill the code, followed by a separate `click` on the verification button to submit it.
 
 ## Check the saved session
 
