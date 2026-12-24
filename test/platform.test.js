@@ -12,12 +12,12 @@ const createClientMock = mock.method(clientModule, 'createClient', async (...arg
   clientArguments.push(args);
   throw new Error('Tests must never create a real OnStar client');
 });
-const { CadillacPlatform } = require('../index');
+const { GMCPlatform } = require('../index');
 createClientMock.mock.restore();
 
 const C = { On: {}, Name: {}, Manufacturer: {}, Model: {}, SerialNumber: {} };
 const Service = { AccessoryInformation: {}, Switch: {}, LockMechanism: {} };
-const switchNames = ['Cadillac Start', 'Cadillac Stop', 'Cadillac Lock', 'Cadillac Unlock'];
+const switchNames = ['Sierra Start', 'Sierra Stop', 'Sierra Lock', 'Sierra Unlock'];
 const switchKeys = ['start', 'stop', 'lock', 'unlock'];
 
 class FakeCharacteristic {
@@ -82,7 +82,7 @@ function fixture(config = {
   api.updatePlatformAccessories = (accessories) => api.updated.push(...accessories);
   api.unregisterPlatformAccessories = (_plugin, _platform, accessories) => api.unregistered.push(...accessories);
   const warnings = [];
-  const platform = new CadillacPlatform({ warn: (message) => warnings.push(message) }, config, api);
+  const platform = new GMCPlatform({ warn: (message) => warnings.push(message) }, config, api);
   const characteristic = (key) => platform[`${key}Service`].getCharacteristic(C.On);
   return { api, platform, warnings, characteristic };
 }
@@ -92,7 +92,7 @@ const afterAcknowledgment = () => new Promise((resolve) => setImmediate(resolve)
 test('initializer registers the public package and platform names', () => {
   const registered = [];
   require('../index')({ registerPlatform: (...args) => registered.push(args) });
-  assert.deepEqual(registered, [['homebridge-cadillac-onstar', 'CadillacOnStar', CadillacPlatform]]);
+  assert.deepEqual(registered, [['homebridge-gmc-onstar', 'GMCOnStar', GMCPlatform]]);
 });
 
 test('unconfigured or invalid path installs stay inert and log only setup guidance', () => {
@@ -120,18 +120,20 @@ test('unconfigured or invalid path installs stay inert and log only setup guidan
 test('vehicle labels are configurable without changing stable public accessory IDs', () => {
   const original = fixture();
   const renamed = fixture({ credentialsFile: '/synthetic/other-private/credentials.json',
-    vehicleName: '  Family SUV  ', model: 'Escalade ESV' });
+    vehicleName: '  Work Truck  ', model: '2025 Sierra' });
   original.api.emit('didFinishLaunching');
   renamed.api.emit('didFinishLaunching');
   assert.deepEqual(renamed.api.registered.map(a => a.UUID), original.api.registered.map(a => a.UUID));
   assert.deepEqual(renamed.api.registered.map(a => a.displayName),
-    ['Family SUV Start', 'Family SUV Stop', 'Family SUV Lock', 'Family SUV Unlock']);
+    ['Work Truck Start', 'Work Truck Stop', 'Work Truck Lock', 'Work Truck Unlock']);
   for (const accessory of renamed.api.registered) {
-    assert.equal(accessory.getService(Service.AccessoryInformation).getCharacteristic(C.Model).value, 'Escalade ESV');
+    const info = accessory.getService(Service.AccessoryInformation);
+    assert.equal(info.getCharacteristic(C.Model).value, '2025 Sierra');
+    assert.equal(info.getCharacteristic(C.Manufacturer).value, 'GMC');
   }
   for (const accessory of original.api.registered) {
     assert.equal(accessory.getService(Service.AccessoryInformation).getCharacteristic(C.Model).value, 'OnStar Vehicle');
-    assert.ok(accessory.UUID.startsWith('test-uuid:homebridge-cadillac-onstar:'));
+    assert.ok(accessory.UUID.startsWith('test-uuid:homebridge-gmc-onstar:'));
   }
   original.api.emit('shutdown');
   renamed.api.emit('shutdown');
@@ -139,10 +141,10 @@ test('vehicle labels are configurable without changing stable public accessory I
 
 test('runtime browser cache follows Homebridge storage and honors explicit absolute overrides', async () => {
   const configured = fixture({ credentialsFile: '/synthetic/private/credentials.json' }, '/synthetic/custom-storage');
-  assert.equal(configured.platform.browserPath, '/synthetic/custom-storage/.cache/homebridge-cadillac-onstar/browsers');
+  assert.equal(configured.platform.browserPath, '/synthetic/custom-storage/.cache/homebridge-gmc-onstar/browsers');
   await assert.rejects(configured.platform.controller.createClient());
   assert.deepEqual(clientArguments.at(-1), [
-    '/synthetic/private/credentials.json', '/synthetic/custom-storage/.cache/homebridge-cadillac-onstar/browsers',
+    '/synthetic/private/credentials.json', '/synthetic/custom-storage/.cache/homebridge-gmc-onstar/browsers',
   ]);
   const override = fixture({ credentialsFile: '/synthetic/private/credentials.json', browserPath: '/synthetic/explicit-cache' });
   assert.equal(override.platform.browserPath, '/synthetic/explicit-cache');
@@ -255,7 +257,7 @@ test('all four cached switch identities restore without replaying old On values'
   const before = clientCreations;
   const { api, platform, characteristic } = fixture();
   const accessories = switchKeys.map((key) => {
-    const accessory = new FakeAccessory(`Old ${key}`, api.hap.uuid.generate(`homebridge-cadillac-onstar:${key}`));
+    const accessory = new FakeAccessory(`Old ${key}`, api.hap.uuid.generate(`homebridge-gmc-onstar:${key}`));
     accessory.addService(Service.Switch).setCharacteristic(C.On, true);
     accessory.context = { staleCommand: true };
     platform.configureAccessory(accessory);

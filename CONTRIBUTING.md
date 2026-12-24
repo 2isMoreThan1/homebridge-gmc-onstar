@@ -1,6 +1,6 @@
 # Contributing
 
-Use Node.js 22.12 or later in the 22, 24, or 26 release lines. These match the [current Homebridge support policy](https://github.com/homebridge/homebridge/wiki/How-To-Update-Node.js).
+Use Node.js 22.20 or later in the 22.x line, or Node.js 24 or 26, to run the checks against Homebridge 2.6. [Homebridge Node.js requirements](https://github.com/homebridge/homebridge/wiki/How-To-Update-Node.js)
 
 ```sh
 npm ci --ignore-scripts
@@ -9,7 +9,7 @@ npm run check:sdk
 npm run check:package
 ```
 
-These checks use synthetic data. They do not authenticate an account or contact a vehicle. The SDK smoke check blocks network and process-launch APIs and only constructs the pinned SDK client. Browser installation is not needed for these checks.
+These checks use synthetic data. The SDK smoke check blocks network and process-launch APIs and checks the Garage response wrapper with a synthetic HTTP client. CI also starts the packed plugin on `homebridge@latest` and checks that its child bridge restores all four switches after a restart. To run that check locally, install Homebridge and the packed plugin in a temporary npm prefix, then pass its `node_modules` directory to `node scripts/check-homebridge.js`.
 
 Keep changes focused and explain their behavior and validation in the pull request. Preserve the following properties:
 

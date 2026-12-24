@@ -36,10 +36,10 @@ function parseOptions(args, { action = false, login = false, env = process.env, 
     }
   }
 
-  const credentialsOverride = flags.get('--credentials-file') || env.HOMEBRIDGE_CADILLAC_ONSTAR_CREDENTIALS_FILE;
+  const credentialsOverride = flags.get('--credentials-file') || env.HOMEBRIDGE_GMC_ONSTAR_CREDENTIALS_FILE;
   const storage = env.HOMEBRIDGE_STORAGE_PATH || path.join(home, '.homebridge');
-  const stateDir = absolutePath(flags.get('--state-dir') || env.HOMEBRIDGE_CADILLAC_ONSTAR_STATE_DIR
-    || (credentialsOverride ? path.dirname(absolutePath(credentialsOverride)) : path.join(absolutePath(storage), 'cadillac-onstar')));
+  const stateDir = absolutePath(flags.get('--state-dir') || env.HOMEBRIDGE_GMC_ONSTAR_STATE_DIR
+    || (credentialsOverride ? path.dirname(absolutePath(credentialsOverride)) : path.join(absolutePath(storage), 'gmc-onstar')));
   const credentialsFile = absolutePath(credentialsOverride || path.join(stateDir, 'credentials.json'));
   const browserPath = absolutePath(flags.get('--browser-path') || env.PLAYWRIGHT_BROWSERS_PATH
     || path.join(stateDir, '.cache', 'browsers'));
@@ -55,10 +55,10 @@ const PATH_HELP = `  --credentials-file PATH  Absolute path to private credentia
   --browser-path PATH      Absolute Patchright browser installation directory
   --help                  Show this help without accessing files or the network
 
-Defaults: HOMEBRIDGE_CADILLAC_ONSTAR_STATE_DIR, or
-<HOMEBRIDGE_STORAGE_PATH>/cadillac-onstar, or ~/.homebridge/cadillac-onstar.
+Defaults: HOMEBRIDGE_GMC_ONSTAR_STATE_DIR, or
+<HOMEBRIDGE_STORAGE_PATH>/gmc-onstar, or ~/.homebridge/gmc-onstar.
 An explicit credentials file supplies the default state directory.
-HOMEBRIDGE_CADILLAC_ONSTAR_CREDENTIALS_FILE and PLAYWRIGHT_BROWSERS_PATH
+HOMEBRIDGE_GMC_ONSTAR_CREDENTIALS_FILE and PLAYWRIGHT_BROWSERS_PATH
 can also supply the corresponding paths.`;
 
 module.exports = { ACTIONS, PATH_HELP, absolutePath, invalidArguments, parseOptions };

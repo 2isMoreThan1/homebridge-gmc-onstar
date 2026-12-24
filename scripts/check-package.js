@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'cadillac-package-check-'));
+const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'gmc-package-check-'));
 try {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   const output = execFileSync(npm, ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], {
@@ -38,18 +38,22 @@ try {
     ]) assert.equal(pattern.test(contents), false, `Potential private data in ${name}`);
   }
   const metadata = JSON.parse(execFileSync('tar', ['-xOf', artifact, 'package/package.json'], { encoding: 'utf8' }));
-  assert.equal(metadata.name, 'homebridge-cadillac-onstar');
+  assert.equal(metadata.name, 'homebridge-gmc-onstar');
   assert.equal(metadata.private, undefined);
   assert.equal(metadata.license, 'MIT');
-  assert.equal(metadata.dependencies.onstarjs2, '2.16.7');
+  assert.equal(metadata.dependencies.onstarjs2, '2.17.1');
   assert.ok(metadata.keywords.includes('homebridge-plugin'));
   assert.ok(metadata.keywords.includes('supports-hap'));
+  const schema = JSON.parse(execFileSync('tar', ['-xOf', artifact, 'package/config.schema.json'], { encoding: 'utf8' }));
+  assert.equal(schema.pluginAlias, 'GMCOnStar');
+  assert.equal(schema.pluginType, 'platform');
+  assert.equal(schema.schema.properties.accessoryUuidPrefix.default, metadata.name);
   assert.deepEqual(metadata.bin, {
-    'cadillac-onstar-setup': 'bin/setup.js',
-    'cadillac-onstar-install-browser': 'bin/install-browser.js',
-    'cadillac-onstar-login': 'bin/manual-login.js',
-    'cadillac-onstar-check': 'bin/check-connection.js',
-    'cadillac-onstar-migrate': 'bin/migrate-legacy.js',
+    'gmc-onstar-setup': 'bin/setup.js',
+    'gmc-onstar-install-browser': 'bin/install-browser.js',
+    'gmc-onstar-login': 'bin/manual-login.js',
+    'gmc-onstar-check': 'bin/check-connection.js',
+    'gmc-onstar-migrate': 'bin/migrate-legacy.js',
   });
   process.stdout.write(`Package inspected: ${paths.length} allowed files; no private state or credentials included.\n`);
 } finally {

@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { parseOptions, PATH_HELP } = require('./options');
 const { privateDirectory } = require('./private-files');
 
-const USAGE = `Usage: cadillac-onstar-install-browser [options]
+const USAGE = `Usage: gmc-onstar-install-browser [options]
 
 Download the Chromium revision required by the installed OnStarJS2 dependency.
 This does not read credentials, sign in, or send vehicle commands.

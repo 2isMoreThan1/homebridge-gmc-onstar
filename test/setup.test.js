@@ -10,7 +10,7 @@ const { installBrowser } = require('../bin/install-browser');
 const { privateDirectory, readPrivateJSON, writePrivateJSON } = require('../bin/private-files');
 
 function temporary(t) {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cadillac-cli-test-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gmc-cli-test-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 }

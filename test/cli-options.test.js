@@ -9,20 +9,20 @@ const context = { env: {}, home: '/example/home' };
 
 test('portable paths use Homebridge storage and explicit overrides without a homelab default', () => {
   const defaults = parseOptions([], context);
-  assert.equal(defaults.stateDir, '/example/home/.homebridge/cadillac-onstar');
+  assert.equal(defaults.stateDir, '/example/home/.homebridge/gmc-onstar');
   assert.equal(parseOptions([], { env: { HOMEBRIDGE_STORAGE_PATH: '/example/storage' } }).stateDir,
-    '/example/storage/cadillac-onstar');
+    '/example/storage/gmc-onstar');
   const explicit = parseOptions(['--state-dir', '/example/state', '--credentials-file', '/example/separate/account.json',
     '--browser-path', '/example/browsers'], { env: { HOMEBRIDGE_STORAGE_PATH: '/ignored' } });
   assert.deepEqual(explicit, { stateDir: '/example/state', credentialsFile: '/example/separate/account.json', browserPath: '/example/browsers' });
 });
 
 test('environment paths and credentials parent are honored with flag precedence', () => {
-  const env = { HOMEBRIDGE_CADILLAC_ONSTAR_CREDENTIALS_FILE: '/example/account/credentials.json',
+  const env = { HOMEBRIDGE_GMC_ONSTAR_CREDENTIALS_FILE: '/example/account/credentials.json',
     PLAYWRIGHT_BROWSERS_PATH: '/example/browser-cache' };
   assert.deepEqual(parseOptions([], { env }), { stateDir: '/example/account', credentialsFile: '/example/account/credentials.json',
     browserPath: '/example/browser-cache' });
-  assert.equal(parseOptions(['--state-dir', '/chosen'], { env: { ...env, HOMEBRIDGE_CADILLAC_ONSTAR_STATE_DIR: '/other' } }).stateDir, '/chosen');
+  assert.equal(parseOptions(['--state-dir', '/chosen'], { env: { ...env, HOMEBRIDGE_GMC_ONSTAR_STATE_DIR: '/other' } }).stateDir, '/chosen');
 });
 
 test('ambiguous, unknown, relative, missing, duplicate, and NUL arguments are rejected', () => {

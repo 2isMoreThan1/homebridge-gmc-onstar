@@ -31,9 +31,9 @@ function sanitizedFailure(error) {
 test('connection check defaults to inspect and only accepts inspect, unlock, or lock', () => {
   assert.deepEqual(parseArgs([], { env: {}, home: '/example/home' }), {
     action: 'inspect',
-    credentialsFile: '/example/home/.homebridge/cadillac-onstar/credentials.json',
-    stateDir: '/example/home/.homebridge/cadillac-onstar',
-    browserPath: '/example/home/.homebridge/cadillac-onstar/.cache/browsers',
+    credentialsFile: '/example/home/.homebridge/gmc-onstar/credentials.json',
+    stateDir: '/example/home/.homebridge/gmc-onstar',
+    browserPath: '/example/home/.homebridge/gmc-onstar/.cache/browsers',
   });
   for (const action of ['inspect', 'unlock', 'lock']) {
     assert.deepEqual(parseArgs([action, '--credentials-file', '/example/private/credentials.json'], { env: {} }), {
@@ -58,7 +58,7 @@ test('start, stop, unknown actions, and invalid arguments fail before worker cre
 });
 
 test('help does not create a worker or read credentials', async () => {
-  assert.match(await run(['--help'], () => { throw new Error('worker must not start'); }), /Usage: cadillac-onstar-check/);
+  assert.match(await run(['--help'], () => { throw new Error('worker must not start'); }), /Usage: gmc-onstar-check/);
 });
 
 test('success drains worker output and returns only the fixed sanitized summary', async () => {

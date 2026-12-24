@@ -14,7 +14,7 @@ function fixture(t, overrides = {}) {
   const filename = path.join(dir, 'credentials.json');
   const config = {
     authMode: 'savedSession',
-    vin: '1GYS4RKL0PR123456',
+    vin: '1GTUUGEL0SZ000000',
     username: 'synthetic@example.test',
     deviceId: '8e934cd0-8093-4bee-9ac4-5034e02f7548',
     tokenLocation: path.join(dir, 'tokens'),
@@ -53,6 +53,11 @@ test('saved-session mode discards supplied login secrets and does not pass them 
 test('omitting authentication mode defaults to saved-session mode', (t) => {
   const { filename } = fixture(t, { authMode: undefined });
   assert.equal(loadCredentials(filename).authMode, 'savedSession');
+});
+
+test('VIN is trimmed and uppercased before the SDK checks it against the account', (t) => {
+  const { filename } = fixture(t, { vin: '  1gtuugel0sz000000  ' });
+  assert.equal(loadCredentials(filename).vin, '1GTUUGEL0SZ000000');
 });
 
 test('saved-session identity and token-path omissions fail closed', async (t) => {

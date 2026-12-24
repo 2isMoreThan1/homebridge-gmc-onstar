@@ -2,7 +2,7 @@
 'use strict';
 
 // Interactive email/SMS sign-in only. This helper never imports the vehicle API.
-// OAuth settings follow OnStarJS2 2.16.7; all tokens remain in the private directory.
+// Keep the GM OAuth client that OnStarJS2 uses to refresh this session.
 const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
@@ -13,7 +13,7 @@ const BASE = 'https://custlogin.gm.com/gmb2cprod.onmicrosoft.com/b2c_1a_seamless
 const CLIENT_ID = '3ff30506-d242-4bed-835b-422bf992622e';
 const REDIRECT = 'msauth.com.gm.myChevrolet://auth';
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-const USAGE = `Usage: cadillac-onstar-login [options]
+const USAGE = `Usage: gmc-onstar-login [options]
 
 Open a visible GM sign-in browser and save an email/SMS-verified session.
 Complete verification in the browser, or use the private login-control.json file.

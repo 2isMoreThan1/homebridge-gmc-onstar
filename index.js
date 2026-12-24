@@ -3,11 +3,11 @@
 const path = require('node:path');
 const { VehicleController } = require('./lib/controller');
 const { createClient } = require('./lib/client');
-const PLUGIN = 'homebridge-cadillac-onstar';
+const PLUGIN = 'homebridge-gmc-onstar';
 const LEGACY_UUID_PREFIX = 'homebridge-escalade-onstar';
-const PLATFORM = 'CadillacOnStar';
+const PLATFORM = 'GMCOnStar';
 
-class CadillacPlatform {
+class GMCPlatform {
   constructor(log, config, api) {
     this.log = log;
     this.config = config || {};
@@ -16,16 +16,16 @@ class CadillacPlatform {
     this.resetHandles = new Set();
     this.closed = false;
     this.vehicleName = typeof this.config.vehicleName === 'string' && this.config.vehicleName.trim()
-      ? this.config.vehicleName.trim() : 'Cadillac';
+      ? this.config.vehicleName.trim() : 'Sierra';
     this.model = typeof this.config.model === 'string' && this.config.model.trim()
       ? this.config.model.trim() : 'OnStar Vehicle';
     this.uuidPrefix = this.config.accessoryUuidPrefix ?? PLUGIN;
     if (typeof this.config.credentialsFile !== 'string' || !path.isAbsolute(this.config.credentialsFile)) {
-      this.log.warn('Cadillac OnStar is inactive. Set credentialsFile to an absolute path to a private mode 0600 JSON file, then restart Homebridge.');
+      this.log.warn('GMC OnStar is inactive. Set credentialsFile to an absolute path to a private mode 0600 JSON file, then restart Homebridge.');
       return;
     }
     if (![PLUGIN, LEGACY_UUID_PREFIX].includes(this.uuidPrefix)) {
-      this.log.warn('Cadillac OnStar is inactive. accessoryUuidPrefix must use the current or documented legacy namespace.');
+      this.log.warn('GMC OnStar is inactive. accessoryUuidPrefix must use the current or documented legacy namespace.');
       return;
     }
     const storagePath = api.user?.storagePath?.();
@@ -33,7 +33,7 @@ class CadillacPlatform {
       ? path.join(storagePath, '.cache', PLUGIN, 'browsers')
       : path.join(path.dirname(this.config.credentialsFile), '.cache', 'browsers'));
     if (typeof this.browserPath !== 'string' || !path.isAbsolute(this.browserPath)) {
-      this.log.warn('Cadillac OnStar is inactive. browserPath must be an absolute directory path.');
+      this.log.warn('GMC OnStar is inactive. browserPath must be an absolute directory path.');
       return;
     }
     this.controller = new VehicleController({
@@ -55,7 +55,7 @@ class CadillacPlatform {
     catch (error) {
       this.log.warn(error?.code === 'BUSY'
         ? 'Another vehicle command is still running.'
-        : 'OnStar command could not be confirmed. Check private credentials and the myCadillac app.');
+        : 'OnStar command could not be confirmed. Check private credentials and the myGMC app.');
       throw new this.api.hap.HapStatusError(error?.code === 'BUSY'
         ? this.api.hap.HAPStatus.RESOURCE_BUSY : this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
     } finally {
@@ -97,7 +97,7 @@ class CadillacPlatform {
       accessory.displayName = name;
       accessory.context = { kind: key }; // Never cache credentials or vehicle state.
       accessory.getService(Service.AccessoryInformation)
-        .setCharacteristic(C.Manufacturer, 'Cadillac')
+        .setCharacteristic(C.Manufacturer, 'GMC')
         .setCharacteristic(C.Model, this.model)
         .setCharacteristic(C.SerialNumber, id);
       const service = accessory.getService(Service.Switch) || accessory.addService(Service.Switch, name);
@@ -114,6 +114,6 @@ class CadillacPlatform {
   }
 }
 
-module.exports = (api) => api.registerPlatform(PLUGIN, PLATFORM, CadillacPlatform);
-module.exports.CadillacPlatform = CadillacPlatform;
+module.exports = (api) => api.registerPlatform(PLUGIN, PLATFORM, GMCPlatform);
+module.exports.GMCPlatform = GMCPlatform;
 module.exports.VehicleController = VehicleController;

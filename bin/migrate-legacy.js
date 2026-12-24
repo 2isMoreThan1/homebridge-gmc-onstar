@@ -8,8 +8,8 @@ const { randomUUID } = require('node:crypto');
 
 const OLD_PLUGIN = 'homebridge-escalade-onstar';
 const OLD_PLATFORM = 'EscaladeOnStar';
-const NEW_PLUGIN = 'homebridge-cadillac-onstar';
-const NEW_PLATFORM = 'CadillacOnStar';
+const NEW_PLUGIN = 'homebridge-gmc-onstar';
+const NEW_PLATFORM = 'GMCOnStar';
 // Original HAP UUIDs generated from `${OLD_PLUGIN}:${key}`. Never recompute
 // these from display names, account details, or a new package namespace.
 const LEGACY_IDS = Object.freeze({
@@ -159,12 +159,12 @@ function applyMigration(plan, options) {
   let configTemp, cacheTemp;
   try {
     assertUnchanged(plan);
-    const base = privateDirectory(options.storageDir, 'cadillac-onstar');
+    const base = privateDirectory(options.storageDir, 'gmc-onstar');
     const backups = privateDirectory(base, 'migration-backups');
     const backup = privateDirectory(backups, `${Date.now()}-${randomUUID()}`);
     writePrivate(path.join(backup, 'config.json'), plan.configBytes);
     writePrivate(path.join(backup, path.basename(plan.cachePath)), plan.cacheBytes);
-    const suffix = `.cadillac-migration-${randomUUID()}.tmp`;
+    const suffix = `.gmc-migration-${randomUUID()}.tmp`;
     configTemp = plan.configPath + suffix;
     cacheTemp = plan.cachePath + suffix;
     writePrivate(configTemp, plan.configNext);
@@ -191,7 +191,7 @@ function migrate(args) {
   if (options.apply) applyMigration(plan, options);
   if (!plan.changed) return 'Migration already complete; no files changed.';
   return options.apply
-    ? `Migrated ${plan.matchedAccessories} known accessories. Private config/cache backups saved under cadillac-onstar/migration-backups. Keep Homebridge stopped until package replacement is complete.`
+    ? `Migrated ${plan.matchedAccessories} known accessories. Private config/cache backups saved under gmc-onstar/migration-backups. Keep Homebridge stopped until package replacement is complete.`
     : `Dry run: ${plan.matchedAccessories} known accessories matched. Config and cache ownership would change; UUIDs, bridge identity, credentials and pairing files stay unchanged. Stop Homebridge, back up storage, then rerun with --apply.`;
 }
 

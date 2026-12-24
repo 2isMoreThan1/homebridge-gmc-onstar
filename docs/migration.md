@@ -4,7 +4,9 @@ Fresh installations do not need this procedure. It is for the earlier local
 `homebridge-escalade-onstar` package using the `EscaladeOnStar` platform on its own
 paired Homebridge child bridge.
 
-The new package is `homebridge-cadillac-onstar`, with platform `CadillacOnStar`.
+For `homebridge-onstar-dev`, use the [replacement steps in the README](../README.md#switching-from-homebridge-onstar-dev).
+
+The new package is `homebridge-gmc-onstar`, with platform `GMCOnStar`.
 Changing only the platform name or `accessoryUuidPrefix` is insufficient:
 Homebridge routes cached accessories by their stored plugin and platform owners
 before calling the plugin. The [cache serializer](https://github.com/homebridge/homebridge/blob/latest/src/platformAccessory.ts)
@@ -55,8 +57,8 @@ while the service is stopped:
 
 ```sh
 umask 077
-mkdir -p "$HB_STORAGE/cadillac-onstar/migration-backups"
-tar -czf "$HB_STORAGE/cadillac-onstar/migration-backups/pre-migration-$(date +%Y%m%d-%H%M%S).tgz" \
+mkdir -p "$HB_STORAGE/gmc-onstar/migration-backups"
+tar -czf "$HB_STORAGE/gmc-onstar/migration-backups/pre-migration-$(date +%Y%m%d-%H%M%S).tgz" \
   -C "$HB_STORAGE" config.json accessories persist
 ```
 
@@ -70,8 +72,8 @@ old package yet. Use your installation's normal npm location. For plugins kept
 in the Homebridge storage directory:
 
 ```sh
-npm install --prefix "$HB_STORAGE" --omit=dev --ignore-scripts github:jobinsj27/homebridge-cadillac-onstar#v0.3.0
-node "$HB_STORAGE/node_modules/homebridge-cadillac-onstar/bin/migrate-legacy.js" \
+npm install --prefix "$HB_STORAGE" --omit=dev --ignore-scripts /absolute/path/to/homebridge-gmc-onstar-0.4.0.tgz
+node "$HB_STORAGE/node_modules/homebridge-gmc-onstar/bin/migrate-legacy.js" \
   --storage-dir "$HB_STORAGE" --child-bridge-username "$HB_CHILD_USERNAME"
 ```
 
@@ -90,18 +92,18 @@ not migrate a shared main bridge or a custom cache layout.
 After reviewing the dry run and confirming Homebridge is still stopped:
 
 ```sh
-node "$HB_STORAGE/node_modules/homebridge-cadillac-onstar/bin/migrate-legacy.js" \
+node "$HB_STORAGE/node_modules/homebridge-gmc-onstar/bin/migrate-legacy.js" \
   --storage-dir "$HB_STORAGE" --child-bridge-username "$HB_CHILD_USERNAME" --apply
 ```
 
 Applying creates byte-exact backups of the two files it changes in a new private
-directory under `cadillac-onstar/migration-backups`. Backup files and replacement
+directory under `gmc-onstar/migration-backups`. Backup files and replacement
 files use mode 0600; backup directories use mode 0700. It detects input changes
 between planning and writing. Each file is replaced by an atomic rename, but the
 pair of replacements is not one filesystem transaction. The helper cannot prove
 that Homebridge is stopped, particularly on remotely mounted storage.
 
-The resulting platform uses `CadillacOnStar` and
+The resulting platform uses `GMCOnStar` and
 `"accessoryUuidPrefix": "homebridge-escalade-onstar"`. Keep that namespace
 unchanged after migration. The existing `_bridge`, credentials file and browser
 override remain in place. The helper does not import the OnStar SDK, authenticate,

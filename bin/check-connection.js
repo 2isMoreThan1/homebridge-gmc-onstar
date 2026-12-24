@@ -12,7 +12,7 @@ const SUMMARIES = Object.freeze({
   unlock: 'Door-unlock command completed.',
   lock: 'Door-lock command completed.',
 });
-const USAGE = `Usage: cadillac-onstar-check [inspect|unlock|lock] [options]
+const USAGE = `Usage: gmc-onstar-check [inspect|unlock|lock] [options]
 
 The default inspect action reads vehicle details. Lock and unlock send the named
 door command only when explicitly selected. Start and stop are not supported.
@@ -61,11 +61,8 @@ async function runWorker(options) {
     const client = createClient(config);
     if (action === 'inspect') {
       const result = await client.getVehicleDetails();
-      const details = result?.data?.vehicleDetails;
-      if (!details || typeof details !== 'object' || Array.isArray(details)
-        || Object.keys(details).length === 0) throw failure('CHECK_FAILED');
-      if (details.vin !== undefined && (typeof details.vin !== 'string'
-        || details.vin.toUpperCase() !== config.vin.toUpperCase())) throw failure('CHECK_FAILED');
+      const vin = result?.data?.vehicleDetails?.vin;
+      if (typeof vin !== 'string' || vin.toUpperCase() !== config.vin) throw failure('CHECK_FAILED');
     } else {
       const result = action === 'unlock' ? await client.unlockDoor() : await client.lockDoor();
       if (!isComplete(result)) throw failure('CHECK_FAILED');
@@ -83,7 +80,7 @@ if (require.main === module) {
       (error) => {
         process.stderr.write(error?.code === 'INVALID_ARGUMENTS'
           ? USAGE + '\n'
-          : 'OnStar check could not be confirmed. Check private credentials and the myCadillac app.\n');
+          : 'OnStar check could not be confirmed. Check private credentials and the myGMC app.\n');
         process.exitCode = 1;
       },
     );

@@ -37,3 +37,9 @@ jobs:
         run: npm run check:sdk
       - name: Inspect npm package contents
         run: npm run check:package
+      - name: Start the packed plugin on the latest stable Homebridge
+        run: |
+          artifact=$(npm pack --ignore-scripts --silent --pack-destination "$RUNNER_TEMP")
+          npm install --prefix "$RUNNER_TEMP/bridge-check" --ignore-scripts --no-audit --no-fund \
+            homebridge@latest "$RUNNER_TEMP/$artifact"
+          node scripts/check-homebridge.js "$RUNNER_TEMP/bridge-check/node_modules"

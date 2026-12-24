@@ -9,12 +9,12 @@ const { parseArgs, planMigration, applyMigration, migrate, LEGACY_IDS } = requir
 
 const username = 'AA:BB:CC:DD:EE:FF';
 const oldPlugin = 'homebridge-escalade-onstar';
-const newPlugin = 'homebridge-cadillac-onstar';
+const newPlugin = 'homebridge-gmc-onstar';
 const childBridge = { username, port: 43210, pin: '123-45-678', name: 'Existing paired bridge',
   setupID: 'ABCD', env: { EXISTING_OPTION: 'keep-me' } };
 
 function fixture(t, keys = ['start', 'stop', 'lock', 'unlock']) {
-  const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'cadillac-migration-test-'));
+  const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'gmc-migration-test-'));
   t.after(() => fs.rmSync(storage, { recursive: true, force: true }));
   fs.mkdirSync(path.join(storage, 'accessories'));
   fs.mkdirSync(path.join(storage, 'persist'));
@@ -54,7 +54,7 @@ test('dry run validates scope without changing files, creating backups, or displ
   assert.doesNotMatch(summary, /123-45-678|private-account|AABBCC|unrelated-value/);
   assert.deepEqual(fs.readFileSync(f.configPath), before[0]);
   assert.deepEqual(fs.readFileSync(f.cachePath), before[1]);
-  assert.equal(fs.existsSync(path.join(f.storage, 'cadillac-onstar')), false);
+  assert.equal(fs.existsSync(path.join(f.storage, 'gmc-onstar')), false);
 });
 
 test('apply preserves UUIDs, bridge identity, private files and unrelated entries with private byte-exact backups', t => {
@@ -64,7 +64,7 @@ test('apply preserves UUIDs, bridge identity, private files and unrelated entrie
   assert.match(migrate([...f.args, '--apply']), /^Migrated 4/);
   const config = f.readConfig();
   const cache = f.readCache();
-  assert.equal(config.platforms[1].platform, 'CadillacOnStar');
+  assert.equal(config.platforms[1].platform, 'GMCOnStar');
   assert.equal(config.platforms[1].accessoryUuidPrefix, oldPlugin);
   assert.equal(config.platforms[1].vehicleName, 'Escalade');
   assert.deepEqual(config.platforms[1]._bridge, childBridge);
@@ -74,11 +74,11 @@ test('apply preserves UUIDs, bridge identity, private files and unrelated entrie
   assert.deepEqual(config.platforms[0], f.config.platforms[0]);
   assert.deepEqual(cache[0], f.cache[0]);
   cache.slice(1).forEach((entry, index) => {
-    assert.deepEqual(entry, { ...f.cache[index + 1], plugin: newPlugin, platform: 'CadillacOnStar' });
+    assert.deepEqual(entry, { ...f.cache[index + 1], plugin: newPlugin, platform: 'GMCOnStar' });
   });
   assert.equal(fs.readFileSync(path.join(f.storage, 'credentials.json'), 'utf8'), 'private-account-must-stay');
   assert.equal(fs.readFileSync(path.join(f.storage, 'persist', 'pairing-sentinel.json'), 'utf8'), 'private-pairing-must-stay');
-  const backups = path.join(f.storage, 'cadillac-onstar', 'migration-backups');
+  const backups = path.join(f.storage, 'gmc-onstar', 'migration-backups');
   const entries = fs.readdirSync(backups);
   assert.equal(entries.length, 1);
   const backup = path.join(backups, entries[0]);
@@ -120,7 +120,7 @@ test('scope mismatches fail closed before creating backups or replacing either i
     assert.throws(() => migrate([...f.args, '--apply']), { code: 'SCOPE' });
     assert.deepEqual(fs.readFileSync(f.configPath), before[0]);
     assert.deepEqual(fs.readFileSync(f.cachePath), before[1]);
-    assert.equal(fs.existsSync(path.join(f.storage, 'cadillac-onstar')), false);
+    assert.equal(fs.existsSync(path.join(f.storage, 'gmc-onstar')), false);
   });
 });
 
@@ -156,7 +156,7 @@ test('rerunning completes an interruption between cache and config atomic replac
   assert.equal(f.readCache()[1].plugin, newPlugin);
   assert.equal(f.readConfig().platforms[1].platform, 'EscaladeOnStar');
   assert.match(migrate([...f.args, '--apply']), /^Migrated 4/);
-  assert.equal(f.readConfig().platforms[1].platform, 'CadillacOnStar');
+  assert.equal(f.readConfig().platforms[1].platform, 'GMCOnStar');
   assert.deepEqual(f.readConfig().platforms[1]._bridge, childBridge);
 });
 

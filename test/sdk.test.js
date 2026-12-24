@@ -47,7 +47,7 @@ function patchedSdk(overrides = {}, filesystem = { existsSync: () => false }) {
 }
 
 test('SDK versions and source changes fail closed before any bundle is compiled', () => {
-  assert.equal(PINNED_VERSION, '2.16.7');
+  assert.equal(PINNED_VERSION, '2.17.1');
   for (const version of ['2.16.6', '2.16.8', undefined]) {
     assert.throws(() => assertSupportedSource('untrusted bundle', version), { code: 'SDK_UNSUPPORTED' });
   }

@@ -1,7 +1,7 @@
 'use strict';
 
 // Exercise the real pinned SDK's guarded loader using synthetic configuration.
-// No account authentication or vehicle method is called.
+// Exercise the Garage response wrapper with a synthetic HTTP client.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -31,13 +31,14 @@ require('node:worker_threads').Worker = class {
 };
 
 async function main() {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cadillac-sdk-smoke-'));
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gmc-sdk-smoke-'));
   fs.chmodSync(directory, 0o700);
   try {
     const { createClient } = require('../lib/sdk');
+    const vin = '1GTUUGEL0SZ000000';
     const client = createClient({
       authMode: 'savedSession',
-      vin: '1GYS4RKL0PR123456',
+      vin,
       username: 'offline-smoke@example.invalid',
       deviceId: '8e934cd0-8093-4bee-9ac4-5034e02f7548',
       tokenLocation: directory,
@@ -45,6 +46,15 @@ async function main() {
     for (const method of ['start', 'cancelStart', 'lockDoor', 'unlockDoor', 'getVehicleDetails']) {
       assert.equal(typeof client[method], 'function');
     }
+    client.requestService.getAuthToken = async () => ({ access_token: 'offline-fixture' });
+    client.requestService.setClient({ async get(url) {
+      assert.equal(new URL(url).pathname, `/API-10276/mbff/vehicle-details/v1/${vin}/details`);
+      return { data: {
+        vin, metadata: { metadata: { make: 'GMC', model: 'Sierra', year: 2025 } },
+        commands: { permissions: {}, vehicleCommands: [] }, onstarInfo: { onstarInfo: {} },
+      } };
+    } });
+    assert.equal((await client.getVehicleDetails()).data.vehicleDetails.vin, vin);
     assert.deepEqual(fs.readdirSync(directory), []);
     const browserCLI = require('../bin/install-browser').resolveBrowserCLI();
     assert.equal(path.basename(browserCLI), 'cli.js');
@@ -54,7 +64,7 @@ async function main() {
     assert.equal(typeof plugin.default, 'function');
     let registered = false;
     plugin.default({ registerPlatform(name, platform, constructor) {
-      assert.equal(name, 'homebridge-cadillac-onstar');
+      assert.equal(name, 'homebridge-gmc-onstar');
       assert.equal(typeof platform, 'string');
       assert.equal(typeof constructor, 'function');
       registered = true;
