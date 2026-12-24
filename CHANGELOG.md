@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.4.0
+## 0.0.1
 
 - Introduce `homebridge-gmc-onstar` and the `GMCOnStar` platform with a Sierra setup example.
 - Update OnStarJS2 to 2.17.1 for the current GM Garage API and check the returned VIN during read-only inspection.
 - Document switching from `homebridge-onstar-dev` and installing on Homebridge 2.6.
 
-## 0.3.0 — 2026-11-08
+## Upstream Cadillac OnStar 0.3.0 — 2026-11-08
 
 First public release as `homebridge-cadillac-onstar`.
 

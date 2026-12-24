@@ -36,10 +36,10 @@ From this checkout, build an installable tarball:
 npm pack --ignore-scripts
 ```
 
-Copy `homebridge-gmc-onstar-0.4.0.tgz` to the host or container running Homebridge. If Homebridge uses globally installed plugins, install the tarball there:
+Copy `homebridge-gmc-onstar-0.0.1.tgz` to the host or container running Homebridge. If Homebridge uses globally installed plugins, install the tarball there:
 
 ```sh
-npm install -g --ignore-scripts /absolute/path/to/homebridge-gmc-onstar-0.4.0.tgz
+npm install -g --ignore-scripts /absolute/path/to/homebridge-gmc-onstar-0.0.1.tgz
 ```
 
 For Homebridge installations with a local plugin directory, replace `-g` with `--prefix /absolute/path/to/the/npm-prefix`. Run the `gmc-onstar-*` tools from that prefix's `node_modules/.bin` directory. `--ignore-scripts` skips the SDK's Chromium postinstall. Use the browser installer below to select the private browser directory. An unconfigured platform stays inactive.

@@ -11,7 +11,7 @@ These utilities use POSIX file permissions and are intended for Linux and macOS,
 The official `homebridge/homebridge` image keeps its plugins and config in the persistent `/homebridge` volume. On the Docker host, copy the tarball there and open a shell. Replace `homebridge` with the container name if yours differs. If Homebridge runs as the `homebridge` user, open the shell with `docker exec -it --user homebridge homebridge bash`. [Homebridge Docker documentation](https://github.com/homebridge/docker-homebridge/blob/latest/README.md)
 
 ```sh
-docker cp homebridge-gmc-onstar-0.4.0.tgz homebridge:/homebridge/
+docker cp homebridge-gmc-onstar-0.0.1.tgz homebridge:/homebridge/
 docker exec -it homebridge bash
 ```
 
@@ -19,7 +19,7 @@ Inside the container, install the plugin and create its private state. Keep the 
 
 ```sh
 cd /homebridge
-npm install --ignore-scripts --omit=dev ./homebridge-gmc-onstar-0.4.0.tgz
+npm install --ignore-scripts --omit=dev ./homebridge-gmc-onstar-0.0.1.tgz
 export PATH="/homebridge/node_modules/.bin:$PATH"
 gmc-onstar-setup --state-dir /homebridge/gmc-onstar
 gmc-onstar-install-browser --state-dir /homebridge/gmc-onstar

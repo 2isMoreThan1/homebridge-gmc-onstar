@@ -72,7 +72,7 @@ old package yet. Use your installation's normal npm location. For plugins kept
 in the Homebridge storage directory:
 
 ```sh
-npm install --prefix "$HB_STORAGE" --omit=dev --ignore-scripts /absolute/path/to/homebridge-gmc-onstar-0.4.0.tgz
+npm install --prefix "$HB_STORAGE" --omit=dev --ignore-scripts /absolute/path/to/homebridge-gmc-onstar-0.0.1.tgz
 node "$HB_STORAGE/node_modules/homebridge-gmc-onstar/bin/migrate-legacy.js" \
   --storage-dir "$HB_STORAGE" --child-bridge-username "$HB_CHILD_USERNAME"
 ```
